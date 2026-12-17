@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>星際閃避｜反應力挑戰</title>
+<style>
+:root{color-scheme:dark;--cyan:#64f4ff;--pink:#ff69c8;--ink:#080b20}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(circle at 50% 0,#25245b,#090b20 60%);font-family:system-ui,"Noto Sans TC",sans-serif;color:#f5f7ff;padding:18px}
+.wrap{width:min(100%,560px)}header{text-align:center;margin-bottom:14px}h1{margin:0;font-size:clamp(28px,6vw,42px);letter-spacing:2px}header p{margin:7px 0;color:#b8c2e8}
+.panel{background:#111630;border:1px solid #343d70;border-radius:20px;padding:14px;box-shadow:0 18px 60px #0008}
+.stats{display:flex;justify-content:space-between;gap:8px;margin-bottom:10px}.stat{flex:1;text-align:center;background:#090f28;border-radius:12px;padding:8px}.stat small{display:block;color:#aeb8df;font-size:12px}.stat strong{font-size:22px;color:var(--cyan);font-variant-numeric:tabular-nums}
+canvas{display:block;width:100%;aspect-ratio:4/5;background:#080d25;border:1px solid #35416f;border-radius:14px;touch-action:none}
+.controls{display:flex;gap:10px;margin-top:12px}.controls button,.start{border:0;border-radius:12px;padding:12px 16px;font-weight:800;font-size:16px;cursor:pointer;color:#091126;background:linear-gradient(135deg,var(--cyan),#9c9aff);}.controls button{flex:1;background:#252f5a;color:#eaf3ff;border:1px solid #53639a}.controls button:active,.start:active{transform:scale(.98)}
+.actions{display:flex;justify-content:center;margin-top:12px}.start{min-width:170px}.hint{text-align:center;color:#aeb8df;font-size:13px;line-height:1.7;margin:12px 4px 2px}
+.overlay{position:relative}.message{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;background:#070b1dcc;border-radius:14px}.message.hidden{display:none}.message h2{font-size:28px;margin:0 0 8px}.message p{color:#d2d9f5;margin:0 0 14px}
+</style>
+</head>
+<body>
+<main class="wrap">
+<header><h1>🚀 星際閃避</h1><p>反應力挑戰・撐得越久，分數越高！</p></header>
+<section class="panel">
+<div class="stats">
+ <div class="stat"><small>分數</small><strong id="score">0</strong></div>
+ <div class="stat"><small>最高紀錄</small><strong id="best">0</strong></div>
+ <div class="stat"><small>速度</small><strong id="level">1</strong></div>
+</div>
+<div class="overlay">
+<canvas id="game" width="480" height="600" aria-label="星際閃避遊戲畫面"></canvas>
+<div class="message" id="message"><div><h2 id="msgTitle">準備起飛？</h2><p id="msgText">左右移動飛船，避開迎面而來的隕石！</p><button class="start" id="start">開始遊戲</button></div></div>
+</div>
+<div class="controls"><button id="left">◀ 左移</button><button id="right">右移 ▶</button></div>
+<div class="hint">鍵盤：← → 或 A / D　｜　手機：按住左右按鈕<br>收集藍色星星加分，避開紫色隕石！</div>
+</section>
+</main>
+<script>
+(()=>{
+const c=document.getElementById('game'),ctx=c.getContext('2d');
+const $=id=>document.getElementById(id);
+let ship,rocks,stars,score,best=Number(localStorage.getItem('spaceDodgeBest')||0),running=false,frame=0,keys={},last=0;
+$('best').textContent=best;
+function reset(){ship={x:220,y:520,w:40,h:42,speed:5.8};rocks=[];stars=[];score=0;frame=0;last=0;$('score').textContent=0;$('level').textContent=1;}
+function start(){reset();running=true;$('message').classList.add('hidden');requestAnimationFrame(loop)}
+function end(){running=false;if(score>best){best=score;localStorage.setItem('spaceDodgeBest',best);$('best').textContent=best}
+$('msgTitle').textContent='任務結束！';$('msgText').textContent=`你得到 ${score} 分。再挑戰一次，刷新紀錄吧！`;$('start').textContent='再玩一次';$('message').classList.remove('hidden')}
+function drawShip(){ctx.save();ctx.translate(ship.x+ship.w/2,ship.y+ship.h/2);ctx.fillStyle='#64f4ff';ctx.beginPath();ctx.moveTo(0,-23);ctx.lineTo(19,18);ctx.lineTo(0,10);ctx.lineTo(-19,18);ctx.closePath();ctx.fill();ctx.fillStyle='#ff69c8';ctx.beginPath();ctx.moveTo(-7,15);ctx.lineTo(0,29+Math.random()*7);ctx.lineTo(7,15);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,-3,5,0,Math.PI*2);ctx.fill();ctx.restore()}
+function spawn(){const x=18+Math.random()*444;rocks.push({x,y:-30,r:13+Math.random()*13,v:2+Math.random()*1.5+score/350});}
+function star(){stars.push({x:18+Math.random()*444,y:-20,r:8,v:2.4+score/500})}
+function circle(o,color){ctx.fillStyle=color;ctx.beginPath();ctx.arc(o.x,o.y,o.r,0,Math.PI*2);ctx.fill()}
+function loop(t){if(!running)return;const dt=Math.min((t-last)/16.67||1,2);last=t;frame++;
+ctx.clearRect(0,0,480,600);
+for(let i=0;i<65;i++){const x=(i*73)%480,y=(i*137+frame*.65)%600;ctx.fillStyle=`rgba(190,210,255,${.2+(i%4)*.13})`;ctx.fillRect(x,y,2,2)}
+const level=1+Math.floor(score/120);$('level').textContent=level;
+if(keys.left)ship.x-=ship.speed*dt;if(keys.right)ship.x+=ship.speed*dt;ship.x=Math.max(4,Math.min(480-ship.w-4,ship.x));
+if(frame%Math.max(18,52-level*3)===0)spawn();if(frame%105===0)star();
+drawShip();
+for(let i=rocks.length-1;i>=0;i--){let o=rocks[i];o.y+=o.v*dt;circle(o,'#b78cff');ctx.strokeStyle='#eadcff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(o.x,o.y,o.r*.65,.3,2.8);ctx.stroke();
+if(Math.hypot(o.x-(ship.x+20),o.y-(ship.y+20))<o.r+15){end();return}if(o.y>630)rocks.splice(i,1)}
+for(let i=stars.length-1;i>=0;i--){let o=stars[i];o.y+=o.v*dt;ctx.save();ctx.translate(o.x,o.y);ctx.rotate(frame*.04);ctx.fillStyle='#ffe77a';ctx.beginPath();for(let k=0;k<10;k++){let r=k%2?o.r*.45:o.r;let a=k*Math.PI/5-Math.PI/2;ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r)}ctx.closePath();ctx.fill();ctx.restore();
+if(Math.hypot(o.x-(ship.x+20),o.y-(ship.y+20))<o.r+18){score+=25;stars.splice(i,1)}else if(o.y>630)stars.splice(i,1)}
+if(frame%6===0)score++;$('score').textContent=score;
+requestAnimationFrame(loop)}
+document.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','a','d','A','D'].includes(e.key))e.preventDefault();if(e.key==='ArrowLeft'||e.key.toLowerCase()==='a')keys.left=true;if(e.key==='ArrowRight'||e.key.toLowerCase()==='d')keys.right=true;if(e.key==='Enter'&&!running)start()});
+document.addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key.toLowerCase()==='a')keys.left=false;if(e.key==='ArrowRight'||e.key.toLowerCase()==='d')keys.right=false});
+function hold(id,key){const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();keys[key]=true;b.setPointerCapture(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>keys[key]=false))}
+hold('left','left');hold('right','right');$('start').addEventListener('click',start);
+ctx.fillStyle='#080d25';ctx.fillRect(0,0,480,600);
+})();
+</script>
+</body>
+</html>
